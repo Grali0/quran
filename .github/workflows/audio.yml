@@ -1,0 +1,23 @@
+name: Fetch Ghamdi audio
+on:
+  push:
+    paths: [".github/workflows/audio.yml", "tools/fetch_audio.sh"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: audio
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/fetch_audio.sh Ghamadi_40kbps ghamdi
+      - name: Commit and publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio
+          git commit -qm "Add Ghamdi audio" || echo "nothing new"
+          git push origin HEAD:main
+          git push -f origin HEAD:gh-pages
