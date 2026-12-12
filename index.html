@@ -65,6 +65,27 @@ option{color:#000}
   font:600 16px "Noto Kufi Arabic",system-ui,sans-serif;padding:12px 20px 12px 44px;max-width:80vw
 }
 .reciter svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none;fill:#fff;opacity:.85}
+.bottom{gap:10px;align-items:center}
+#dlBtn{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.1);display:grid;place-items:center;cursor:pointer;position:relative}
+#dlBtn svg{fill:#fff}
+#dlBtn.done::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#7ee2a8}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:5}
+#sheet.open{display:flex}
+#panel{width:100%;background:#0d3b2b;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);max-height:85vh;overflow-y:auto}
+#panel h2{font-size:18px;margin:0 0 4px}
+#panel .sub{font-size:13px;opacity:.7;margin:0 0 16px}
+.row{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:16px;padding:14px;margin-bottom:10px}
+.row .t{flex:1;font-size:15px}.row .t small{display:block;opacity:.65;font-size:12.5px}
+.row button,.link{font:600 14px "Noto Kufi Arabic",system-ui,sans-serif;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;min-height:44px}
+.row button{background:#e9f7ef;color:#0b4a32}
+.row button.sec{background:rgba(255,255,255,.12);color:#fff}
+.row button:disabled{opacity:.5}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0 6px}
+.bar i{display:block;height:100%;width:0;background:#7ee2a8;transition:width .2s}
+#prog{display:none;margin-bottom:12px;font-size:13px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12.5px;opacity:.85}
+.link{background:none;color:#ffb4a8;padding:10px 0}
+#close{width:100%;margin-top:12px;background:rgba(255,255,255,.12);color:#fff;font:600 15px "Noto Kufi Arabic",system-ui,sans-serif;border:0;border-radius:999px;padding:13px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -89,6 +110,19 @@ option{color:#000}
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg>
     <select id="rec" aria-label="القارئ"></select>
   </label>
+  <button id="dlBtn" aria-label="التنزيل للاستماع بدون إنترنت"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM5 19h14v2H5z"/></svg></button>
+</div>
+
+<div id="sheet">
+  <div id="panel" role="dialog" aria-label="التنزيل">
+    <h2>الاستماع بدون إنترنت</h2>
+    <p class="sub">تلاوة سعد الغامدي تنحفظ على جهازك وتشتغل بدون نت.</p>
+    <div id="prog"><div id="progT"></div><div class="bar"><i id="progB"></i></div></div>
+    <div class="row"><div class="t" id="curT"></div><button id="curB"></button></div>
+    <div class="row"><div class="t" id="allT"></div><button id="allB"></button></div>
+    <div class="foot"><span id="used"></span><button class="link" id="wipe">حذف كل التنزيلات</button></div>
+    <button id="close">تم</button>
+  </div>
 </div>
 
 <script>
@@ -125,7 +159,15 @@ function save(){try{localStorage.setItem("immerse",JSON.stringify({s,a:Math.max(
 
 const player=new Audio(),pre=new Audio();
 player.preload="auto";pre.preload="auto";
-function url(su,ay){ if(ay===0){su=1;ay=1} return `https://everyayah.com/data/${rec}/${pad(su)}${pad(ay)}.mp3`; }
+// Ghamdi is hosted with the app so it can be saved on the phone
+const LOCAL={"Ghamadi_40kbps":"audio/ghamdi/"};
+const AC="audio-ghamdi-v1";
+function localUrl(su,ay){return new URL(`${LOCAL.Ghamadi_40kbps}${pad(su)}${pad(ay)}.mp3`,location.href).href;}
+function url(su,ay){
+  if(ay===0){su=1;ay=1}
+  if(LOCAL[rec]) return localUrl(su,ay);
+  return `https://everyayah.com/data/${rec}/${pad(su)}${pad(ay)}.mp3`;
+}
 function nextPos(su,ay){
   if(ay<Q[su-1].v.length) return [su,ay+1];
   if(su<114) return [su+1,hasBas(su+1)?0:1];
@@ -146,6 +188,7 @@ function render(){
   elS.value=s;
   if(+elA.options.length!==Q[s-1].v.length)fillAyas();
   elA.value=Math.max(a,1);
+  dlBtn.classList.toggle("done",full(s));
   elT.classList.add("fade");
   setTimeout(()=>{
     if(a===0){elT.textContent=BASMALA;elT.className="bas";}
@@ -195,7 +238,7 @@ $("next").onclick=()=>{if(!Q)return;const n=nextPos(s,a);if(n)go(...n);};
 $("prev").onclick=()=>{if(!Q)return;const p=prevPos(s,a);if(p)go(...p);};
 elS.onchange=()=>{s=+elS.value;fillAyas();go(s,1);};
 elA.onchange=()=>{go(s,+elA.value);};
-elR.onchange=()=>{rec=elR.value;save();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
+elR.onchange=()=>{rec=elR.value;save();showDl();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
 
 player.addEventListener("ended",()=>{
   const n=nextPos(s,a);
@@ -204,7 +247,9 @@ player.addEventListener("ended",()=>{
 });
 player.addEventListener("waiting",()=>{if(playing)elSt.textContent="جارِ التحميل…";});
 player.addEventListener("playing",()=>{elSt.textContent="";});
-player.addEventListener("error",()=>{if(playing){elSt.textContent="تعذّر تشغيل الصوت — تأكد من الإنترنت";playing=false;setIcon();}});
+player.addEventListener("error",()=>{if(playing){
+  elSt.textContent=navigator.onLine?"تعذّر تشغيل الصوت":(LOCAL[rec]?"هاي الآية مو منزّلة — شغّل النت أو نزّل السورة":"هذا القارئ يحتاج إنترنت");
+  playing=false;setIcon();}});
 // paused from outside (lock screen, a call, headphones removed)
 player.addEventListener("pause",()=>{if(!switching&&!player.ended&&playing){playing=false;setIcon();}});
 
@@ -219,11 +264,114 @@ if("mediaSession" in navigator){
 elR.innerHTML=RECITERS.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join("");
 load();elR.value=rec;
 
-fetch("quran.json").then(r=>r.json()).then(d=>{
+// ---------- offline download ----------
+const sheet=$("sheet"),dlBtn=$("dlBtn");
+let have=new Array(115).fill(0);   // saved ayahs per surah
+let sizes=null,busy=false,stop=false;
+const full=su=>Q&&have[su]>=Q[su-1].v.length;
+const allDone=()=>Q&&Q.every((x,i)=>have[i+1]>=x.v.length);
+const mb=b=>b>=1e9?ar((b/1e9).toFixed(1))+" غيغا":ar(Math.max(1,Math.round(b/1e6)))+" ميغا";
+
+async function countSaved(){
+  try{
+    const c=await caches.open(AC);const keys=await c.keys();
+    have=new Array(115).fill(0);
+    for(const k of keys){const m=/(\d{3})(\d{3})\.mp3$/.exec(k.url);if(m)have[+m[1]]++;}
+  }catch(e){}
+}
+function labelSurahs(){
+  if(!Q)return;
+  [...elS.options].forEach((o,i)=>{o.textContent=`${ar(i+1)}. سورة ${Q[i].n}${full(i+1)?"  ✓":""}`;});
+  dlBtn.classList.toggle("done",full(s));
+}
+function showDl(){dlBtn.style.display=LOCAL[rec]?"grid":"none";}
+async function loadSizes(){
+  if(sizes)return;
+  try{const r=await fetch("audio/ghamdi/sizes.json");if(r.ok)sizes=await r.json();}catch(e){}
+}
+function sizeOf(list){
+  if(sizes)return list.reduce((t,su)=>t+sizes[su-1],0);
+  return list.reduce((t,su)=>t+Q[su-1].v.length,0)*48000; // rough until sizes are known
+}
+async function paintSheet(){
+  const n=Q[s-1].n;
+  $("curT").innerHTML="";
+  $("curT").append(`سورة ${n}`);
+  const cs=document.createElement("small");
+  cs.textContent=full(s)?"منزّلة على جهازك":`${mb(sizeOf([s]))} تقريباً`;
+  $("curT").append(cs);
+  $("curB").textContent=full(s)?"حذف":"تنزيل";$("curB").className=full(s)?"sec":"";
+  const left=[];for(let i=1;i<=114;i++)if(!full(i))left.push(i);
+  $("allT").innerHTML="";$("allT").append("القرآن كاملاً");
+  const as=document.createElement("small");
+  as.textContent=left.length?`${mb(sizeOf(left))} تقريباً — باقي ${ar(left.length)} سورة`:"كله منزّل على جهازك";
+  $("allT").append(as);
+  $("allB").textContent=busy?"إيقاف":(left.length?"تنزيل":"✓");
+  $("allB").disabled=!busy&&!left.length;$("allB").className=busy?"sec":"";
+  $("curB").disabled=busy;
+  try{const e=await navigator.storage.estimate();$("used").textContent=`المستخدم: ${mb(e.usage||0)}`;}catch(e){$("used").textContent="";}
+}
+async function download(list){
+  if(busy)return;
+  if(!navigator.onLine){$("progT").textContent="تحتاج إنترنت حتى تنزّل";$("prog").style.display="block";return;}
+  busy=true;stop=false;
+  try{await navigator.storage.persist();}catch(e){}
+  const c=await caches.open(AC);
+  const ids=[];
+  for(const su of list)for(let ay=1;ay<=Q[su-1].v.length;ay++)ids.push([su,ay]);
+  const saved=new Set((await c.keys()).map(k=>k.url));
+  const todo=ids.filter(([su,ay])=>!saved.has(localUrl(su,ay)));
+  let done=ids.length-todo.length,failed=0;
+  $("prog").style.display="block";
+  const tick=()=>{$("progT").textContent=`جارِ التنزيل… ${ar(done)} من ${ar(ids.length)} آية`;$("progB").style.width=(done/ids.length*100)+"%";};
+  tick();paintSheet();
+  let i=0;
+  async function worker(){
+    while(!stop&&i<todo.length){
+      const [su,ay]=todo[i++];const u=localUrl(su,ay);
+      let ok=false;
+      for(let t=0;t<3&&!ok&&!stop;t++){
+        try{const r=await fetch(u,{cache:"no-store"});if(r.ok){await c.put(u,r);ok=true;}}catch(e){}
+      }
+      if(ok){done++;have[su]++;}else failed++;
+      tick();
+      if(ok&&have[su]===Q[su-1].v.length)labelSurahs();
+    }
+  }
+  await Promise.all(Array.from({length:6},worker));
+  busy=false;
+  $("progT").textContent=stop?"توقف التنزيل":failed?`خلص، بس ${ar(failed)} آية ما نزلت — جرّب مرة ثانية`:"خلص التنزيل ✓";
+  await countSaved();labelSurahs();paintSheet();
+}
+async function removeSurah(su){
+  const c=await caches.open(AC);
+  for(let ay=1;ay<=Q[su-1].v.length;ay++)await c.delete(localUrl(su,ay));
+  await countSaved();labelSurahs();paintSheet();
+}
+dlBtn.onclick=async()=>{if(!Q)return;sheet.classList.add("open");paintSheet();await loadSizes();paintSheet();};
+$("close").onclick=()=>sheet.classList.remove("open");
+sheet.onclick=e=>{if(e.target===sheet)sheet.classList.remove("open");};
+$("curB").onclick=()=>{full(s)?removeSurah(s):download([s]);};
+$("allB").onclick=()=>{
+  if(busy){stop=true;return;}
+  const left=[];for(let i=1;i<=114;i++)if(!full(i))left.push(i);
+  download(left);
+};
+$("wipe").onclick=async()=>{
+  if(busy)return;
+  if($("wipe").dataset.sure!=="1"){$("wipe").dataset.sure="1";$("wipe").textContent="متأكد؟ دوس مرة ثانية";return;}
+  $("wipe").dataset.sure="";$("wipe").textContent="حذف كل التنزيلات";
+  try{await caches.delete(AC);}catch(e){}
+  await countSaved();labelSurahs();paintSheet();$("prog").style.display="none";
+};
+showDl();
+
+fetch("quran.json").then(r=>r.json()).then(async d=>{
   Q=d;
   elS.innerHTML=Q.map((x,i)=>`<option value="${i+1}">${ar(i+1)}. سورة ${x.n}</option>`).join("");
   if(a>Q[s-1].v.length)a=1;
   fillAyas();render();
+  await countSaved();labelSurahs();
 }).catch(()=>{elT.textContent="تعذّر تحميل المصحف، أعد فتح الصفحة";});
 
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
