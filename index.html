@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>استماع</title>
+<meta name="theme-color" content="#0b4a32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="استماع">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preload" href="fonts/amiri-quran.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Amiri Quran";src:url(fonts/amiri-quran.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Noto Kufi Arabic";font-weight:400;src:url(fonts/kufi-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Noto Kufi Arabic";font-weight:600;src:url(fonts/kufi-600.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:linear-gradient(180deg,#0b4a32 0%,#0a3a2a 55%,#08261d 100%) fixed;
+  color:#fff;font-family:"Noto Kufi Arabic",system-ui,sans-serif;
+  display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 18px);
+  overflow:hidden;user-select:none;-webkit-user-select:none
+}
+.pick{position:relative;margin-bottom:14px}
+.pick select{
+  appearance:none;-webkit-appearance:none;width:100%;
+  background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;
+  font:600 17px "Noto Kufi Arabic",system-ui,sans-serif;
+  padding:15px 22px 15px 52px;direction:rtl
+}
+.pick select:focus-visible{outline:2px solid #9be3bf}
+.pick::after{
+  content:"";position:absolute;left:24px;top:50%;width:10px;height:10px;
+  border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-70%) rotate(-45deg);pointer-events:none
+}
+option{color:#000}
+#stage{flex:1;display:flex;flex-direction:column;justify-content:center;overflow-y:auto;padding:10px 4px;scrollbar-width:none}
+#stage::-webkit-scrollbar{display:none}
+#ayah{
+  font-family:"Amiri Quran",serif;font-size:clamp(30px,8.5vw,46px);line-height:2.1;
+  text-align:center;margin:0;transition:opacity .25s
+}
+#ayah.fade{opacity:0}
+#ayah .n{font-size:.95em;white-space:nowrap}
+#ayah.bas{color:#d9f3e6}
+#status{text-align:center;font-size:14px;opacity:.7;min-height:22px;margin-top:6px}
+.ctrls{display:flex;justify-content:center;align-items:center;gap:26px;margin:14px 0 22px;direction:ltr}
+.ctrls button{
+  border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.06);color:#fff;
+  border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0
+}
+.ctrls button:active{transform:scale(.94);background:rgba(255,255,255,.15)}
+.ctrls button:focus-visible{outline:2px solid #9be3bf;outline-offset:3px}
+.sm{width:62px;height:62px}.lg{width:100px;height:100px}
+.ctrls svg{fill:#fff}
+.bottom{display:flex;justify-content:flex-start}
+.reciter{position:relative;display:inline-flex}
+.reciter select{
+  appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;
+  font:600 16px "Noto Kufi Arabic",system-ui,sans-serif;padding:12px 20px 12px 44px;max-width:80vw
+}
+.reciter svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none;fill:#fff;opacity:.85}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="pick"><select id="surah" aria-label="السورة"></select></div>
+<div class="pick"><select id="aya" aria-label="الآية"></select></div>
+
+<div id="stage">
+  <p id="ayah">جارِ التحميل…</p>
+  <div id="status"></div>
+</div>
+
+<div class="ctrls">
+  <button id="prev" class="sm" aria-label="الآية السابقة"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 4h2.5v16H5zM20 4v16L8.5 12z"/></svg></button>
+  <button id="play" class="lg" aria-label="تشغيل"><svg id="ico" width="40" height="40" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg></button>
+  <button id="next" class="sm" aria-label="الآية التالية"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M16.5 4H19v16h-2.5zM4 4v16l11.5-8z"/></svg></button>
+</div>
+
+<div class="bottom">
+  <label class="reciter">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg>
+    <select id="rec" aria-label="القارئ"></select>
+  </label>
+</div>
+
+<script>
+{
+const RECITERS=[
+  ["Ghamadi_40kbps","سعد الغامدي"],
+  ["Alafasy_128kbps","مشاري العفاسي"],
+  ["Abdul_Basit_Murattal_192kbps","عبد الباسط عبد الصمد"],
+  ["Minshawy_Murattal_128kbps","محمد صديق المنشاوي"],
+  ["Husary_128kbps","محمود خليل الحصري"],
+  ["Abdurrahmaan_As-Sudais_192kbps","عبد الرحمن السديس"],
+  ["Saood_ash-Shuraym_128kbps","سعود الشريم"],
+  ["MaherAlMuaiqly128kbps","ماهر المعيقلي"],
+  ["Yasser_Ad-Dussary_128kbps","ياسر الدوسري"],
+  ["Nasser_Alqatami_128kbps","ناصر القطامي"],
+  ["Fares_Abbad_64kbps","فارس عباد"],
+  ["ahmed_ibn_ali_al_ajamy_128kbps","أحمد العجمي"]
+];
+const BASMALA="بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
+const $=id=>document.getElementById(id);
+const elS=$("surah"),elA=$("aya"),elT=$("ayah"),elSt=$("status"),elR=$("rec"),elIco=$("ico");
+const PLAY='<path d="M7 4l14 8-14 8z"/>',PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+const ar=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const pad=n=>String(n).padStart(3,"0");
+
+let Q=null,s=1,a=1,rec=RECITERS[0][0],playing=false;
+// a===0 means the basmala before a surah (not for 1 and 9)
+const hasBas=x=>x!==1&&x!==9;
+
+function load(){try{const v=JSON.parse(localStorage.getItem("immerse")||"{}");
+  if(v.s>=1&&v.s<=114)s=v.s; if(Number.isInteger(v.a)&&v.a>=1)a=v.a;
+  if(RECITERS.some(r=>r[0]===v.r))rec=v.r;}catch(e){}}
+function save(){try{localStorage.setItem("immerse",JSON.stringify({s,a:Math.max(a,1),r:rec}))}catch(e){}}
+
+const player=new Audio(),pre=new Audio();
+player.preload="auto";pre.preload="auto";
+function url(su,ay){ if(ay===0){su=1;ay=1} return `https://everyayah.com/data/${rec}/${pad(su)}${pad(ay)}.mp3`; }
+function nextPos(su,ay){
+  if(ay<Q[su-1].v.length) return [su,ay+1];
+  if(su<114) return [su+1,hasBas(su+1)?0:1];
+  return null;
+}
+function prevPos(su,ay){
+  if(ay>1) return [su,ay-1];
+  if(ay===1&&hasBas(su)) return [su,0];
+  if(su>1) return [su-1,Q[su-2].v.length];
+  return null;
+}
+
+function fillAyas(){
+  const n=Q[s-1].v.length;
+  elA.innerHTML=Array.from({length:n},(_,i)=>`<option value="${i+1}">الآية ${ar(i+1)}</option>`).join("");
+}
+function render(){
+  elS.value=s;
+  if(+elA.options.length!==Q[s-1].v.length)fillAyas();
+  elA.value=Math.max(a,1);
+  elT.classList.add("fade");
+  setTimeout(()=>{
+    if(a===0){elT.textContent=BASMALA;elT.className="bas";}
+    else{
+      elT.className="";
+      elT.textContent=Q[s-1].v[a-1]+" ";
+      const n=document.createElement("span");n.className="n";n.textContent="۝"+ar(a);
+      elT.appendChild(n);
+    }
+    $("stage").scrollTop=0;
+  },180);
+  if("mediaSession" in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:a===0?`${Q[s-1].n} — البسملة`:`${Q[s-1].n} — الآية ${ar(a)}`,
+      artist:RECITERS.find(r=>r[0]===rec)[1],album:"القرآن الكريم",
+      artwork:[{src:"icon-512.png",sizes:"512x512",type:"image/png"}]
+    });
+  }
+  save();
+}
+function setIcon(){elIco.innerHTML=playing?PAUSE:PLAY;$("play").setAttribute("aria-label",playing?"إيقاف مؤقت":"تشغيل");}
+
+function preloadNext(){const n=nextPos(s,a);if(n){pre.src=url(n[0],n[1]);}}
+let switching=false;
+function startAudio(){
+  switching=true;
+  player.src=url(s,a);
+  elSt.textContent="";
+  const p=player.play();
+  if(p&&p.then)p.then(()=>{switching=false;},()=>{switching=false;playing=false;setIcon();});
+  else switching=false;
+  preloadNext();
+}
+function go(su,ay,keepPlaying=playing){
+  s=su;a=ay;render();
+  if(keepPlaying){startAudio();} else {switching=true;player.removeAttribute("src");player.load();switching=false;}
+}
+
+$("play").onclick=()=>{
+  if(!Q)return;
+  if(playing){player.pause();playing=false;setIcon();return;}
+  playing=true;setIcon();
+  if(player.src&&player.currentTime>0&&!player.ended){player.play().catch(()=>{playing=false;setIcon();});}
+  else startAudio();
+};
+$("next").onclick=()=>{if(!Q)return;const n=nextPos(s,a);if(n)go(...n);};
+$("prev").onclick=()=>{if(!Q)return;const p=prevPos(s,a);if(p)go(...p);};
+elS.onchange=()=>{s=+elS.value;fillAyas();go(s,1);};
+elA.onchange=()=>{go(s,+elA.value);};
+elR.onchange=()=>{rec=elR.value;save();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
+
+player.addEventListener("ended",()=>{
+  const n=nextPos(s,a);
+  if(n){s=n[0];a=n[1];render();startAudio();}
+  else{playing=false;setIcon();}
+});
+player.addEventListener("waiting",()=>{if(playing)elSt.textContent="جارِ التحميل…";});
+player.addEventListener("playing",()=>{elSt.textContent="";});
+player.addEventListener("error",()=>{if(playing){elSt.textContent="تعذّر تشغيل الصوت — تأكد من الإنترنت";playing=false;setIcon();}});
+// paused from outside (lock screen, a call, headphones removed)
+player.addEventListener("pause",()=>{if(!switching&&!player.ended&&playing){playing=false;setIcon();}});
+
+if("mediaSession" in navigator){
+  const ms=navigator.mediaSession;
+  ms.setActionHandler("play",()=>{if(!playing)$("play").click();});
+  ms.setActionHandler("pause",()=>{if(playing)$("play").click();});
+  ms.setActionHandler("nexttrack",()=>$("next").click());
+  ms.setActionHandler("previoustrack",()=>$("prev").click());
+}
+
+elR.innerHTML=RECITERS.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join("");
+load();elR.value=rec;
+
+fetch("quran.json").then(r=>r.json()).then(d=>{
+  Q=d;
+  elS.innerHTML=Q.map((x,i)=>`<option value="${i+1}">${ar(i+1)}. سورة ${x.n}</option>`).join("");
+  if(a>Q[s-1].v.length)a=1;
+  fillAyas();render();
+}).catch(()=>{elT.textContent="تعذّر تحميل المصحف، أعد فتح الصفحة";});
+
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+}
+</script>
+</body>
+</html>
