@@ -1,4 +1,4 @@
-const CACHE = "immerse-v4";
+const CACHE = "immerse-v5";
 const AUDIO = "audio-ghamdi-v1";
 const FILES = ["./", "index.html", "quran.json", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/amiri-quran.woff2", "fonts/kufi-400.woff2", "fonts/kufi-600.woff2"];
 

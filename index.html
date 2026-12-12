@@ -230,7 +230,7 @@ function render(){
 }
 function setIcon(){elIco.innerHTML=playing?PAUSE:PLAY;$("play").setAttribute("aria-label",playing?"إيقاف مؤقت":"تشغيل");}
 
-function preloadNext(){const n=nextPos(s,a);if(n){pre.src=url(n[0],n[1]);}}
+function preloadNext(){}
 let switching=false;
 function startAudio(){
   switching=true;
@@ -259,11 +259,8 @@ elS.onchange=()=>{s=+elS.value;fillAyas();go(s,1);};
 elA.onchange=()=>{go(s,+elA.value);};
 elR.onchange=()=>{rec=elR.value;save();showDl();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
 
-player.addEventListener("ended",()=>{
-  const n=nextPos(s,a);
-  if(n){s=n[0];a=n[1];render();startAudio();}
-  else{playing=false;setIcon();}
-});
+// stop after the chosen ayah; play again repeats it, next moves on
+player.addEventListener("ended",()=>{playing=false;setIcon();});
 player.addEventListener("waiting",()=>{if(playing)elSt.textContent="جارِ التحميل…";});
 player.addEventListener("playing",()=>{elSt.textContent="";});
 player.addEventListener("error",()=>{if(playing){
