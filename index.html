@@ -129,11 +129,11 @@ option{color:#000}
 <div id="sheet">
   <div id="panel" role="dialog" aria-label="التنزيل">
     <h2>الاستماع بدون إنترنت</h2>
-    <p class="sub">تلاوة سعد الغامدي تنحفظ على جهازك وتشتغل بدون نت.</p>
+    <p class="sub" id="sub"></p>
     <div id="prog"><div id="progT"></div><div class="bar"><i id="progB"></i></div></div>
     <div class="row"><div class="t" id="curT"></div><button id="curB"></button></div>
     <div class="row"><div class="t" id="allT"></div><button id="allB"></button></div>
-    <div class="foot"><span id="used"></span><button class="link" id="wipe">حذف كل التنزيلات</button></div>
+    <div class="foot"><span id="used"></span><button class="link" id="wipe">حذف تنزيلات هذا القارئ</button></div>
     <button id="close">تم</button>
   </div>
 </div>
@@ -147,19 +147,22 @@ setTimeout(hide,2200);
 }
 {
 const RECITERS=[
-  ["Ghamadi_40kbps","سعد الغامدي"],
-  ["Alafasy_128kbps","مشاري العفاسي"],
-  ["Abdul_Basit_Murattal_192kbps","عبد الباسط عبد الصمد"],
-  ["Minshawy_Murattal_128kbps","محمد صديق المنشاوي"],
-  ["Husary_128kbps","محمود خليل الحصري"],
-  ["Abdurrahmaan_As-Sudais_192kbps","عبد الرحمن السديس"],
-  ["Saood_ash-Shuraym_128kbps","سعود الشريم"],
-  ["MaherAlMuaiqly128kbps","ماهر المعيقلي"],
-  ["Yasser_Ad-Dussary_128kbps","ياسر الدوسري"],
-  ["Nasser_Alqatami_128kbps","ناصر القطامي"],
-  ["Fares_Abbad_64kbps","فارس عباد"],
-  ["ahmed_ibn_ali_al_ajamy_128kbps","أحمد العجمي"]
+  // folder on everyayah.com, name, size of Ayat al-Kursi (to estimate download size)
+  ["Ghamadi_40kbps","سعد الغامدي",249467],
+  ["Alafasy_64kbps","مشاري العفاسي",416704],
+  ["Abdul_Basit_Murattal_64kbps","عبد الباسط عبد الصمد",436975],
+  ["Minshawy_Murattal_128kbps","محمد صديق المنشاوي",1086404],
+  ["Husary_64kbps","محمود خليل الحصري",486712],
+  ["Abdurrahmaan_As-Sudais_64kbps","عبد الرحمن السديس",302810],
+  ["Saood_ash-Shuraym_64kbps","سعود الشريم",298839],
+  ["Maher_AlMuaiqly_64kbps","ماهر المعيقلي",336038],
+  ["Yasser_Ad-Dussary_128kbps","ياسر الدوسري",874496],
+  ["Nasser_Alqatami_128kbps","ناصر القطامي",589824],
+  ["Fares_Abbad_64kbps","فارس عباد",393478],
+  ["Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com","أحمد العجمي",348000]
 ];
+// older choices map to the lighter files now used
+const RENAMED={"Alafasy_128kbps":"Alafasy_64kbps","Abdul_Basit_Murattal_192kbps":"Abdul_Basit_Murattal_64kbps","Husary_128kbps":"Husary_64kbps","Abdurrahmaan_As-Sudais_192kbps":"Abdurrahmaan_As-Sudais_64kbps","Saood_ash-Shuraym_128kbps":"Saood_ash-Shuraym_64kbps","MaherAlMuaiqly128kbps":"Maher_AlMuaiqly_64kbps","ahmed_ibn_ali_al_ajamy_128kbps":"Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com"};
 const BASMALA="بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
 const $=id=>document.getElementById(id);
 const elS=$("surah"),elA=$("aya"),elT=$("ayah"),elSt=$("status"),elR=$("rec"),elIco=$("ico");
@@ -173,19 +176,24 @@ const hasBas=x=>x!==1&&x!==9;
 
 function load(){try{const v=JSON.parse(localStorage.getItem("immerse")||"{}");
   if(v.s>=1&&v.s<=114)s=v.s; if(Number.isInteger(v.a)&&v.a>=1)a=v.a;
-  if(RECITERS.some(r=>r[0]===v.r))rec=v.r;}catch(e){}}
+  const r=RENAMED[v.r]||v.r; if(RECITERS.some(x=>x[0]===r))rec=r;}catch(e){}}
 function save(){try{localStorage.setItem("immerse",JSON.stringify({s,a:Math.max(a,1),r:rec}))}catch(e){}}
 
 const player=new Audio(),pre=new Audio();
 player.preload="auto";pre.preload="auto";
-// Ghamdi is hosted with the app so it can be saved on the phone
+// Ghamdi is hosted with the app; the others come from everyayah.com
 const LOCAL={"Ghamadi_40kbps":"audio/ghamdi/"};
-const AC="audio-ghamdi-v1";
-function localUrl(su,ay){return new URL(`${LOCAL.Ghamadi_40kbps}${pad(su)}${pad(ay)}.mp3`,location.href).href;}
+const cacheName=r=>r==="Ghamadi_40kbps"?"audio-ghamdi-v1":"audio-"+r;
+let savedSet=new Set();   // "SSSAAA" saved for the current reciter
+function rawUrl(su,ay,r=rec){
+  if(LOCAL[r]) return new URL(`${LOCAL[r]}${pad(su)}${pad(ay)}.mp3`,location.href).href;
+  return `https://everyayah.com/data/${r}/${pad(su)}${pad(ay)}.mp3`;
+}
 function url(su,ay){
   if(ay===0){su=1;ay=1}
-  if(LOCAL[rec]) return localUrl(su,ay);
-  return `https://everyayah.com/data/${rec}/${pad(su)}${pad(ay)}.mp3`;
+  const u=rawUrl(su,ay);
+  // a saved file is marked so the app answers it from the phone
+  return (!LOCAL[rec]&&savedSet.has(pad(su)+pad(ay)))?u+"?off=1":u;
 }
 function nextPos(su,ay){
   if(ay<Q[su-1].v.length) return [su,ay+1];
@@ -257,14 +265,14 @@ $("next").onclick=()=>{if(!Q)return;const n=nextPos(s,a);if(n)go(...n);};
 $("prev").onclick=()=>{if(!Q)return;const p=prevPos(s,a);if(p)go(...p);};
 elS.onchange=()=>{s=+elS.value;fillAyas();go(s,1);};
 elA.onchange=()=>{go(s,+elA.value);};
-elR.onchange=()=>{rec=elR.value;save();showDl();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
+elR.onchange=async()=>{rec=elR.value;save();await countSaved();labelSurahs();if(playing)startAudio();else{switching=true;player.removeAttribute("src");player.load();switching=false;}};
 
 // stop after the chosen ayah; play again repeats it, next moves on
 player.addEventListener("ended",()=>{playing=false;setIcon();});
 player.addEventListener("waiting",()=>{if(playing)elSt.textContent="جارِ التحميل…";});
 player.addEventListener("playing",()=>{elSt.textContent="";});
 player.addEventListener("error",()=>{if(playing){
-  elSt.textContent=navigator.onLine?"تعذّر تشغيل الصوت":(LOCAL[rec]?"هاي الآية مو منزّلة — شغّل النت أو نزّل السورة":"هذا القارئ يحتاج إنترنت");
+  elSt.textContent=navigator.onLine?"تعذّر تشغيل الصوت":"هاي الآية مو منزّلة بصوت هذا القارئ — شغّل النت أو نزّلها";
   playing=false;setIcon();}});
 // paused from outside (lock screen, a call, headphones removed)
 player.addEventListener("pause",()=>{if(!switching&&!player.ended&&playing){playing=false;setIcon();}});
@@ -290,9 +298,10 @@ const mb=b=>b>=1e9?ar((b/1e9).toFixed(1))+" غيغا":ar(Math.max(1,Math.round(b
 
 async function countSaved(){
   try{
-    const c=await caches.open(AC);const keys=await c.keys();
-    have=new Array(115).fill(0);
-    for(const k of keys){const m=/(\d{3})(\d{3})\.mp3$/.exec(k.url);if(m)have[+m[1]]++;}
+    const r=rec,c=await caches.open(cacheName(r));const keys=await c.keys();
+    if(r!==rec)return;
+    have=new Array(115).fill(0);savedSet=new Set();
+    for(const k of keys){const m=/(\d{3})(\d{3})\.mp3$/.exec(k.url);if(m){have[+m[1]]++;savedSet.add(m[1]+m[2]);}}
   }catch(e){}
 }
 function labelSurahs(){
@@ -300,17 +309,19 @@ function labelSurahs(){
   [...elS.options].forEach((o,i)=>{o.textContent=`${ar(i+1)}. سورة ${Q[i].n}${full(i+1)?"  ✓":""}`;});
   dlBtn.classList.toggle("done",full(s));
 }
-function showDl(){dlBtn.style.display=LOCAL[rec]?"grid":"none";}
 async function loadSizes(){
   if(sizes)return;
-  try{const r=await fetch("audio/ghamdi/sizes.json");if(r.ok)sizes=await r.json();}catch(e){}
+  try{const r=await fetch("sizes.json");if(r.ok)sizes=await r.json();}catch(e){}
 }
 function sizeOf(list){
-  if(sizes)return list.reduce((t,su)=>t+sizes[su-1],0);
-  return list.reduce((t,su)=>t+Q[su-1].v.length,0)*48000; // rough until sizes are known
+  const f=RECITERS.find(r=>r[0]===rec)[2]/RECITERS[0][2];
+  if(sizes)return f*list.reduce((t,su)=>t+sizes[su-1],0);
+  return f*list.reduce((t,su)=>t+Q[su-1].v.length,0)*71000; // rough until sizes are known
 }
 async function paintSheet(){
   const n=Q[s-1].n;
+  $("sub").textContent=`تلاوة ${RECITERS.find(r=>r[0]===rec)[1]} تنحفظ على جهازك وتشتغل بدون نت.`;
+  elR.disabled=busy;
   $("curT").innerHTML="";
   $("curT").append(`سورة ${n}`);
   const cs=document.createElement("small");
@@ -332,11 +343,12 @@ async function download(list){
   if(!navigator.onLine){$("progT").textContent="تحتاج إنترنت حتى تنزّل";$("prog").style.display="block";return;}
   busy=true;stop=false;
   try{await navigator.storage.persist();}catch(e){}
-  const c=await caches.open(AC);
+  const r=rec,c=await caches.open(cacheName(r));
   const ids=[];
   for(const su of list)for(let ay=1;ay<=Q[su-1].v.length;ay++)ids.push([su,ay]);
+  if(!list.includes(1))ids.push([1,1]); // the basmala recited before each surah
   const saved=new Set((await c.keys()).map(k=>k.url));
-  const todo=ids.filter(([su,ay])=>!saved.has(localUrl(su,ay)));
+  const todo=ids.filter(([su,ay])=>!saved.has(rawUrl(su,ay,r)));
   let done=ids.length-todo.length,failed=0;
   $("prog").style.display="block";
   const tick=()=>{$("progT").textContent=`جارِ التنزيل… ${ar(done)} من ${ar(ids.length)} آية`;$("progB").style.width=(done/ids.length*100)+"%";};
@@ -344,24 +356,24 @@ async function download(list){
   let i=0;
   async function worker(){
     while(!stop&&i<todo.length){
-      const [su,ay]=todo[i++];const u=localUrl(su,ay);
+      const [su,ay]=todo[i++];const u=rawUrl(su,ay,r);
       let ok=false;
       for(let t=0;t<3&&!ok&&!stop;t++){
-        try{const r=await fetch(u,{cache:"no-store"});if(r.ok){await c.put(u,r);ok=true;}}catch(e){}
+        try{const res=await fetch(u,{mode:"cors",cache:"no-store"});if(res.ok){await c.put(u,res);ok=true;}}catch(e){}
       }
-      if(ok){done++;have[su]++;}else failed++;
+      if(ok){done++;have[su]++;savedSet.add(pad(su)+pad(ay));}else failed++;
       tick();
       if(ok&&have[su]===Q[su-1].v.length)labelSurahs();
     }
   }
   await Promise.all(Array.from({length:6},worker));
-  busy=false;
+  busy=false;elR.disabled=false;
   $("progT").textContent=stop?"توقف التنزيل":failed?`خلص، بس ${ar(failed)} آية ما نزلت — جرّب مرة ثانية`:"خلص التنزيل ✓";
   await countSaved();labelSurahs();paintSheet();
 }
 async function removeSurah(su){
-  const c=await caches.open(AC);
-  for(let ay=1;ay<=Q[su-1].v.length;ay++)await c.delete(localUrl(su,ay));
+  const c=await caches.open(cacheName(rec));
+  for(let ay=1;ay<=Q[su-1].v.length;ay++)await c.delete(rawUrl(su,ay));
   await countSaved();labelSurahs();paintSheet();
 }
 dlBtn.onclick=async()=>{if(!Q)return;sheet.classList.add("open");paintSheet();await loadSizes();paintSheet();};
@@ -376,11 +388,10 @@ $("allB").onclick=()=>{
 $("wipe").onclick=async()=>{
   if(busy)return;
   if($("wipe").dataset.sure!=="1"){$("wipe").dataset.sure="1";$("wipe").textContent="متأكد؟ دوس مرة ثانية";return;}
-  $("wipe").dataset.sure="";$("wipe").textContent="حذف كل التنزيلات";
-  try{await caches.delete(AC);}catch(e){}
+  $("wipe").dataset.sure="";$("wipe").textContent="حذف تنزيلات هذا القارئ";
+  try{await caches.delete(cacheName(rec));}catch(e){}
   await countSaved();labelSurahs();paintSheet();$("prog").style.display="none";
 };
-showDl();
 
 fetch("quran.json").then(r=>r.json()).then(async d=>{
   Q=d;

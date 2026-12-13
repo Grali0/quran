@@ -1,20 +1,18 @@
-const CACHE = "immerse-v5";
-const AUDIO = "audio-ghamdi-v1";
-const FILES = ["./", "index.html", "quran.json", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/amiri-quran.woff2", "fonts/kufi-400.woff2", "fonts/kufi-600.woff2"];
+const CACHE = "immerse-v6";
+const FILES = ["./", "index.html", "quran.json", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/amiri-quran.woff2", "fonts/kufi-400.woff2", "fonts/kufi-600.woff2", "sizes.json"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   // keep downloaded recitations, drop old copies of the app
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== AUDIO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !k.startsWith("audio-")).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Safari asks for audio in byte ranges, so saved files are answered piece by piece
-async function fromAudioCache(req) {
-  const c = await caches.open(AUDIO);
-  const hit = await c.match(req.url);
-  if (!hit) return fetch(req);
+async function fromAudioCache(req, clean) {
+  const hit = await caches.match(clean || req.url);
+  if (!hit) return clean ? fetch(clean, { mode: "cors" }) : fetch(req);
   const range = req.headers.get("range");
   if (!range) return hit;
   const buf = await hit.arrayBuffer();
@@ -41,6 +39,10 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const u = new URL(req.url);
+  // saved recitations from everyayah.com are marked ?off=1 by the page
+  if (u.hostname === "everyayah.com" && u.searchParams.has("off")) {
+    e.respondWith(fromAudioCache(req, u.origin + u.pathname)); return;
+  }
   if (u.origin !== location.origin) return;
   if (u.pathname.endsWith(".mp3")) { e.respondWith(fromAudioCache(req)); return; }
   if (u.pathname.includes("/audio/")) return;
